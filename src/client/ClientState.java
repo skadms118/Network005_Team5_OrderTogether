@@ -69,8 +69,8 @@ class ClientState {
         pendingJoinId = -1;
         lastRoomList = null;
         menu.clear();
+        question = null;        // 방에서 묻던 질문(주문 등)이 남아 있으면 버린다
     }
-
     // ---------- JOIN 응답 대기 ----------
     synchronized void setPendingJoin(int id) { pendingJoinId = id; }
 
