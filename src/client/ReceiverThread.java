@@ -85,12 +85,12 @@ class ReceiverThread extends Thread {
                 break;
 
             case "ROOM_END":    // 방장이 나가서 방이 없어졌다
+                if (state.getMode() == ClientState.Mode.LOBBY) break;   // 내가 방장이라 이미 나왔으면 안내 생략
                 state.toLobby();
                 view.show("방장이 나가서 방이 종료되었습니다. 로비로 돌아갑니다.");
                 state.requestRoomList();
                 conn.send(ClientProtocol.rooms());     // 로비 방 목록을 새로 받는다
                 break;
-
             case "PING":        // (확장) 서버의 연결 확인 -> 바로 PONG 응답
                 conn.send(ClientProtocol.pong());
                 break;
