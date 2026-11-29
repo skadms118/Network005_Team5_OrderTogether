@@ -131,4 +131,18 @@ class ClientState {
         question = null;
         return q;
     }
+
+    // ---- 재접속 (확장 기능) ----
+    // 연결이 끊겨 다시 연결하는 중이면 true. 서버의 답(OK 또는 ERR)이 오면 false 로 돌아간다
+    private boolean reconnecting = false;
+
+    synchronized void setReconnecting(boolean r) { reconnecting = r; }
+    synchronized boolean isReconnecting()       { return reconnecting; }
+
+    // 재접속 중이었는지 확인하면서 동시에 끝낸다 (OK, ERR, 시간 초과 중 하나만 처리하게)
+    synchronized boolean takeReconnecting() {
+        boolean r = reconnecting;
+        reconnecting = false;
+        return r;
+    }
 }

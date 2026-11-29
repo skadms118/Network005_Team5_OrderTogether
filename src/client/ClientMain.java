@@ -147,6 +147,17 @@ public class ClientMain {
             }
             return false;
 
+        } else if (state.isReconnecting()) {    // 다시 연결하는 동안에는 요청을 보내지 않는다
+            view.show("서버에 다시 연결하는 중이에요. 잠시 후에 다시 해 주세요.");
+
+        } else if (cmd.equals("drop")) {        // (시연용) 연결만 끊어서 재접속을 보여 준다
+            if (mode == ClientState.Mode.LOBBY) {
+                view.show("방 안에서만 쓸 수 있습니다.");
+            } else {
+                view.show("(시연용) 서버 연결을 끊습니다.");
+                conn.close();
+            }
+
         // ---------------- 로비 ----------------
         } else if (cmd.equals("list")) {
             if (mode != ClientState.Mode.LOBBY) {
