@@ -153,18 +153,22 @@ final class OrderManager {
         return Protocol.status(summarize(room));
     }
 
-    /** 사람별 주문, 메뉴별 수량, 총금액을 계산한다 (방 락 안). */
+    /**
+     * 사람별 주문, 메뉴별 수량, 총금액을 계산한다 (방 락 안).
+     * 지금 방에 있는 사람이 아니라 "저장된 주문 목록"을 기준으로 센다.
+     * 마감 전에 나간 사람 주문은 onMemberLeft에서 이미 지워지고,
+     * 마감 후에 나간 사람 주문은 최종 주문표에 남아야 하기 때문이다.
+     */
     private StatusInfo summarize(Room room) {
-        Map<String, Map<Integer, Integer>> mine = roomOrders(room);
         Map<String, Map<Integer, Integer>> byUser = new LinkedHashMap<>();
         Map<Integer, Integer> counts = new TreeMap<>();
         int total = 0;
-        for (String name : room.memberNames()) {  // 방에 들어온 순서대로
-            Map<Integer, Integer> order = mine.get(name);
-            if (order == null || order.isEmpty()) {
-                continue;                          // 주문 안 한 사람은 STATUS에 넣지 않음
+        for (Map.Entry<String, Map<Integer, Integer>> entry : roomOrders(room).entrySet()) {  // 처음 주문한 순서대로
+            Map<Integer, Integer> order = entry.getValue();
+            if (order.isEmpty()) {
+                continue;
             }
-            byUser.put(name, new LinkedHashMap<>(order));  // 복사본을 넘긴다
+            byUser.put(entry.getKey(), new LinkedHashMap<>(order));  // 복사본을 넘긴다
             for (Map.Entry<Integer, Integer> e : order.entrySet()) {
                 counts.merge(e.getKey(), e.getValue(), Integer::sum);
                 total += MENU.get(e.getKey()).price * e.getValue();
