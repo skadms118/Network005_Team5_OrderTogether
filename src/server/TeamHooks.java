@@ -10,6 +10,13 @@ import common.Message;
 final class TeamHooks {
 
     private final TokenManager tokens = new TokenManager();  // 3번 (dev에 있음)
+    private final OrderManager orders = new OrderManager();  // 2번
+    private volatile RoomManager rooms;                      // 마감 뒤 로비 방 목록 갱신용 (connect로 연결)
+
+    /** 1번 RoomManager를 연결한다. OrderServer에서 RoomManager를 만든 뒤 한 번 부른다. */
+    void connect(RoomManager rooms) {
+        this.rooms = rooms;
+    }
 
     // ===== 3번: 연결·세션 =====
 
@@ -32,29 +39,32 @@ final class TeamHooks {
 
     // ===== 2번: 주문·마감 =====
 
-    /** CREATE·JOIN 뒤 보낼 MENU 한 줄. 2번의 메뉴판이 나오면 Protocol.menu(...)로 만든다. */
+    /** CREATE·JOIN 뒤 보낼 MENU 한 줄 */
     String menuLine() {
-        return null;
+        return orders.menuLine();
     }
 
-    /** 이 방의 현재 STATUS 한 줄 (방 락 안에서 불린다). 2번의 집계가 나오면 Protocol.status(...)로 만든다. */
+    /** 이 방의 현재 STATUS 한 줄 (방 락 안에서 불린다) */
     String statusLine(Room room) {
-        return null;
+        return orders.statusLine(room);
     }
 
-    /** 멤버가 나갔을 때 (방 락 안). 2번: 마감 전이면 그 사람 주문 삭제. */
+    /** 멤버가 나갔을 때 (방 락 안). 마감 전이면 그 사람 주문 삭제. */
     void onMemberLeft(Room room, String nickname) {
+        orders.onMemberLeft(room, nickname);
     }
 
-    /** 방장이 나가 방이 없어졌을 때 (방 락 안). 2번: 방 주문 정리, 3번: 세션 정리. */
+    /** 방장이 나가 방이 없어졌을 때 (방 락 안). 방 주문 정리. (3번 세션 정리는 3번이 추가) */
     void onRoomEnded(Room room) {
+        orders.onRoomEnded(room);
     }
 
-    /**
-     * ORDER·CANCEL·CLEAR·CLOSE (방 안에 있는지는 확인이 끝난 상태).
-     * 2번 메서드로 넘긴다. NOT_HOST·CLOSED·INVALID_MENU 검사와 STATUS·FINAL 전송도 2번 쪽 (확인 대기).
-     */
+    /** ORDER·CANCEL·CLEAR·CLOSE (방 안에 있는지는 확인이 끝난 상태) */
     void orderCommand(ClientHandler client, Room room, Message message) {
-        Log.info(message.command + " 처리는 2번 코드 연결 후 동작 (지금은 응답 없음)");
+        boolean closedNow = orders.handle(client, room, message);  // 방 락은 OrderManager 안에서 잡고 놓는다
+        RoomManager r = rooms;
+        if (closedNow && r != null) {
+            r.pushRoomList();  // 방 락을 놓은 뒤 로비에 OPEN → CLOSED 반영
+        }
     }
 }
