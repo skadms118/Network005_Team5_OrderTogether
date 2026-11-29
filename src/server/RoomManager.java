@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -119,12 +121,28 @@ final class RoomManager {
         exit(client, true);
     }
 
-    /**
-     * 연결이 끊긴 사람을 방에서 내보낸다. 기본 단계에서는 LEAVE와 같게 처리한다 (방장이면 ROOM_END).
-     * 재접속 확장(60초 유예)을 붙일 때는 3번과 정한 방식으로 이 부분을 바꾼다.
-     */
+    /** 연결이 끊겨도 재접속 처리 전까지 방 멤버 자리를 유지한다. */
     void onConnectionLost(ClientHandler client) {
-        exit(client, false);
+        Room room = client.room();
+        if (room == null) {
+            return;
+        }
+
+        String nick = client.nickname();
+        boolean reconnectable;
+        synchronized (room) {
+            if (!room.hasMember(nick)) {
+                return;
+            }
+            reconnectable = hooks.onConnectionLost(client);
+        }
+        if (!reconnectable) {
+            exit(client, false);
+            return;
+        }
+        Log.info(nick + " 연결 끊김, " + room.id() + "번 방에서 재접속 대기");
+        CompletableFuture.delayedExecutor(60, TimeUnit.SECONDS)
+                .execute(() -> exit(client, false, true));
     }
 
     /**
@@ -133,6 +151,10 @@ final class RoomManager {
      *   방장: 방장 포함 방 전원에게 ROOM_END ("LEAVE → ROOM_END to all"), 방 삭제
      */
     private void exit(ClientHandler client, boolean reply) {
+        exit(client, reply, false);
+    }
+
+    private void exit(ClientHandler client, boolean reply, boolean onlyIfCurrentConnection) {
         Room room = client.room();
         String nick = client.nickname();
         if (room == null) {  // 방장이 먼저 나가 이미 로비로 돌아온 경우 (ROOM_END를 이미 받음)
@@ -143,6 +165,9 @@ final class RoomManager {
         }
         String result;
         synchronized (room) {
+            if (onlyIfCurrentConnection && !room.connections().contains(client)) {
+                return;
+            }
             if (!room.hasMember(nick)) {  // 방장이 먼저 나가 이미 정리된 경우
                 client.leaveRoom();
                 if (reply) {
