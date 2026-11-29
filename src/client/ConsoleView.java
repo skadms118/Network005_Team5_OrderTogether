@@ -241,10 +241,10 @@ class ConsoleView {
             case "NOT_HOST":        return "방장만 할 수 있는 기능입니다.";
             case "CLOSED":          return "이미 마감된 주문입니다.";
             case "INVALID_TOKEN":   return "재접속 정보가 만료되었습니다.";
+            case "BAD_REQUEST":     return "요청 형식이 올바르지 않습니다.";
             default:                return "요청이 거절되었습니다. (" + code + ")";
         }
     }
-
     // ================= 작은 도우미 =================
 
     // 메뉴 번호 -> 메뉴 이름 (메뉴판에 없으면 "메뉴3" 처럼 표시)

@@ -231,8 +231,8 @@ public class ClientMain {
             if (mode == ClientState.Mode.LOBBY) {
                 view.show("이미 로비에 있습니다.");
             } else {
+                state.toLobby();                       // 보내기 전에 로비로 바꿔 둔다 (방장이면 곧 ROOM_END 가 온다)
                 conn.send(ClientProtocol.leave());
-                state.toLobby();
                 view.show("방에서 나왔습니다.");
                 state.requestRoomList();
                 conn.send(ClientProtocol.rooms());
