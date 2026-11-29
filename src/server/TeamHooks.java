@@ -1,6 +1,12 @@
 package server;
 
+import common.ErrorCode;
 import common.Message;
+import common.Protocol;
+
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 2번(주문·마감)과 3번(연결·세션) 코드에 연결되는 자리를 한곳에 모은 클래스.
@@ -9,21 +15,71 @@ import common.Message;
  */
 final class TeamHooks {
 
-    private final TokenManager tokens = new TokenManager();  // 3번 (dev에 있음)
+    private final SessionManager sessions = new SessionManager();
+    private final TokenManager tokens = new TokenManager();
+    private final ReconnectManager reconnectManager = new ReconnectManager(sessions, tokens);
+    private final SessionScheduler sessionScheduler = new SessionScheduler(sessions);
+    private final Map<ClientHandler, Session> sessionsByClient = new ConcurrentHashMap<>();
+    private final Map<String, Session> sessionsByToken = new ConcurrentHashMap<>();
+    private final Map<String, Room> roomsByToken = new ConcurrentHashMap<>();
 
     // ===== 3번: 연결·세션 =====
 
-    /**
-     * CREATE·JOIN 성공 때 재접속 토큰을 발급한다 (3번 TokenManager).
-     * 세션 생성(SessionManager.createSession) 연결은 3번 확인 후 추가한다.
-     */
+    /** CREATE·JOIN 성공 때 토큰과 세션을 함께 등록한다. */
     String issueToken(ClientHandler client, Room room, String nickname) {
-        return tokens.generateToken();
+        String token = tokens.generateToken();
+        Session session = sessions.createSession(nickname, String.valueOf(room.id()), token);
+        sessionsByClient.put(client, session);
+        sessionsByToken.put(token, session);
+        roomsByToken.put(token, room);
+        return token;
     }
 
-    /** RECONNECT|토큰. 3번 ReconnectManager로 넘긴다 (성공 응답 순서·연결 교체 방식 확인 후). 지금은 응답하지 않는다. */
+    /** RECONNECT 성공 시 방의 끊긴 연결을 새 연결로 교체한다. */
     void reconnect(ClientHandler client, String token) {
-        Log.info("RECONNECT 처리는 3번 코드 연결 후 동작 (지금은 응답 없음)");
+        Session session = sessionsByToken.get(token);
+        Room room = roomsByToken.get(token);
+        if (session == null || room == null) {
+            client.send(Protocol.error(session == null
+                    ? ErrorCode.INVALID_TOKEN
+                    : ErrorCode.NO_ROOM));
+            return;
+        }
+
+        synchronized (room) {
+            if (room.isDeleted()
+                    || !room.hasMember(session.getNickname())
+                    || !String.valueOf(room.id()).equals(session.getRoomId())) {
+                removeSession(session);
+                client.send(Protocol.error(ErrorCode.NO_ROOM));
+                return;
+            }
+
+            Session reconnected = reconnectManager.reconnect(token);
+            if (reconnected == null) {
+                client.send(Protocol.error(ErrorCode.INVALID_TOKEN));
+                return;
+            }
+
+            String nickname = reconnected.getNickname();
+            room.add(nickname, client);
+            client.enterRoom(room, nickname);
+            sessionsByClient.put(client, reconnected);
+            client.send(Protocol.ok(Protocol.RECONNECT));
+            sendIfPresent(client, menuLine());
+            sendIfPresent(client, statusLine(room));
+        }
+    }
+
+    /** 끊긴 세션을 재접속 유예 상태로 바꾸고 만료 검사를 예약한다. */
+    boolean onConnectionLost(ClientHandler client) {
+        Session session = sessionsByClient.remove(client);
+        if (session == null) {
+            return false;
+        }
+        session.disconnect();
+        sessionScheduler.scheduleExpiration(session);
+        return true;
     }
 
     /** PONG. 3번의 연결 확인으로 넘긴다 (PING 사용 여부 확인 후). */
@@ -44,10 +100,13 @@ final class TeamHooks {
 
     /** 멤버가 나갔을 때 (방 락 안). 2번: 마감 전이면 그 사람 주문 삭제. */
     void onMemberLeft(Room room, String nickname) {
+        removeSessions(session -> session.getRoomId().equals(String.valueOf(room.id()))
+                && session.getNickname().equals(nickname));
     }
 
     /** 방장이 나가 방이 없어졌을 때 (방 락 안). 2번: 방 주문 정리, 3번: 세션 정리. */
     void onRoomEnded(Room room) {
+        removeSessions(session -> session.getRoomId().equals(String.valueOf(room.id())));
     }
 
     /**
@@ -56,5 +115,30 @@ final class TeamHooks {
      */
     void orderCommand(ClientHandler client, Room room, Message message) {
         Log.info(message.command + " 처리는 2번 코드 연결 후 동작 (지금은 응답 없음)");
+    }
+
+    private void removeSessions(java.util.function.Predicate<Session> predicate) {
+        for (Session session : new ArrayList<>(sessionsByToken.values())) {
+            if (predicate.test(session)) {
+                removeSession(session);
+            }
+        }
+    }
+
+    private void removeSession(Session session) {
+        sessions.removeSession(session.getSessionId());
+        sessionsByToken.remove(session.getToken(), session);
+        roomsByToken.remove(session.getToken());
+        for (Map.Entry<ClientHandler, Session> entry : new ArrayList<>(sessionsByClient.entrySet())) {
+            if (entry.getValue() == session) {
+                sessionsByClient.remove(entry.getKey(), session);
+            }
+        }
+    }
+
+    private static void sendIfPresent(ClientHandler client, String line) {
+        if (line != null) {
+            client.send(line);
+        }
     }
 }
