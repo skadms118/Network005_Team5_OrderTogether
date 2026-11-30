@@ -112,10 +112,10 @@ class ClientProtocol {
             throw new IllegalArgumentException("수량은 1 이상이어야 합니다.");
         }
 
-        if (items.containsKey(id)) {
-            items.put(id, items.get(id) + qty);
-        } else {
-            items.put(id, qty);
+        if (items.containsKey(id)) qty = qty + items.get(id);    // 같은 메뉴를 두 번 적으면 수량을 더한다
+        if (qty > 99) {                                          // 서버도 한 메뉴에 99개까지만 받는다
+            throw new IllegalArgumentException("한 메뉴는 99개까지 주문할 수 있습니다.");
         }
+        items.put(id, qty);
     }
 }

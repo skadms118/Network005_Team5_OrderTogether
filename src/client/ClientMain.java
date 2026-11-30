@@ -40,9 +40,9 @@ public class ClientMain {
         String host = "127.0.0.1";   // 기본 주소
         int port = 5050;             // 기본 포트
         try {
-            if (argv.length >= 2) {  // README:  java -cp out client.ClientMain 127.0.0.1 5050
+            if (argv.length >= 1) {  // README:  java -cp out client.ClientMain 127.0.0.1 5050
                 host = argv[0];
-                port = Integer.parseInt(argv[1]);
+                if (argv.length >= 2) port = Integer.parseInt(argv[1]);   // 포트를 빼면 기본 포트
             } else {                 // 인자가 없으면 serverinfo.dat 읽기 (host=..., port=...)
                 BufferedReader file = new BufferedReader(new FileReader("serverinfo.dat"));
                 String line;
@@ -57,13 +57,13 @@ public class ClientMain {
                 file.close();
             }
         } catch (Exception e) {      // 파일이 없거나 포트가 숫자가 아님
-            System.out.println("서버 주소를 읽을 수 없어 " + host + ":" + port + " 를 사용합니다.");
+            System.out.println("서버 주소를 읽을 수 없어 " + host + ":" + port + " 에 접속합니다.");
         }
 
         // ---- 2. 서버에 연결 ----
         try {
             conn = new ServerConnection(host, port);
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {   // 서버가 꺼져 있거나, 포트가 0~65535 밖
             System.out.println("서버에 연결할 수 없습니다: " + host + ":" + port + " (" + e.getMessage() + ")");
             return;
         }
