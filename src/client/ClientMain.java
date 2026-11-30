@@ -89,13 +89,14 @@ public class ClientMain {
         }
 
         // ---- 4. 수신 스레드 시작 ----
+        // 방 목록 요청 표시를 수신 스레드보다 먼저 해 둔다 (먼저 도착한 목록이 두 번 찍히지 않게)
+        state.requestRoomList();
         ReceiverThread receiver = new ReceiverThread(conn, state, view);
         // 데몬 스레드: 메인 스레드(입력)가 끝나면 이 스레드도 같이 끝난다
         receiver.setDaemon(true);
         receiver.start();
 
         view.showLines(view.helpLines());
-        state.requestRoomList();
         conn.send(ClientProtocol.rooms());      // 처음 방 목록 요청
 
         // ---- 5. command loop ----
@@ -146,6 +147,17 @@ public class ClientMain {
                 conn.send(ClientProtocol.leave());
             }
             return false;
+
+        } else if (state.isReconnecting()) {    // 다시 연결하는 동안에는 요청을 보내지 않는다
+            view.show("서버에 다시 연결하는 중이에요. 잠시 후에 다시 해 주세요.");
+
+        } else if (cmd.equals("drop")) {        // (시연용) 연결만 끊어서 재접속을 보여 준다
+            if (mode == ClientState.Mode.LOBBY) {
+                view.show("방 안에서만 쓸 수 있습니다.");
+            } else {
+                view.show("(시연용) 서버 연결을 끊습니다.");
+                conn.close();
+            }
 
         // ---------------- 로비 ----------------
         } else if (cmd.equals("list")) {

@@ -27,16 +27,20 @@ class ReceiverThread extends Thread {
     }
 
     public void run() {
-        try {
-            String line = conn.readLine();
-            while (line != null) {              // null = 서버가 연결을 끊음
-                if (!line.equals("")) {
-                    handle(line);
+        boolean again = true;
+        while (again) {                         // 끊기면 방 안일 때만 다시 연결해 본다 (재접속)
+            try {
+                String line = conn.readLine();
+                while (line != null) {          // null = 서버가 연결을 끊음
+                    if (!line.equals("")) {
+                        handle(line);
+                    }
+                    line = conn.readLine();
                 }
-                line = conn.readLine();
+            } catch (IOException e) {
+                // 연결이 끊김 -> 아래에서 처리
             }
-        } catch (IOException e) {
-            // 연결이 끊김 -> 아래에서 처리
+            again = !state.isQuitting() && tryReconnect();
         }
 
         state.setDisconnected();
@@ -59,6 +63,9 @@ class ReceiverThread extends Thread {
             case "ERR":         // ERR|코드
                 state.takePendingJoin();   // JOIN 이 실패했을 수도 있으니 대기 상태를 비움
                 view.show("[오류] " + view.errorText(field(f, 1)));
+                if (state.takeReconnecting()) {  // 재접속이 거절됨 (토큰 만료, 방 없어짐)
+                    backToLobby("원래 방으로 돌아가지 못해 로비로 돌아갑니다.");
+                }
                 break;
 
             case "ROOM_LIST":   // 방 목록: 로비에 있을 때만 보여 준다
@@ -123,7 +130,8 @@ class ReceiverThread extends Thread {
             }
 
         } else if (cmd.equals("RECONNECT")) {
-            view.show("재접속했습니다. 주문 현황을 다시 불러옵니다.");
+            state.takeReconnecting();          // 재접속 끝 (이어서 MENU, STATUS 가 온다)
+            view.show("다시 연결되었습니다. 주문 현황을 다시 불러옵니다.");
         } else if (cmd.equals("ORDER")) {
             view.show("주문이 반영되었습니다.");
         } else if (cmd.equals("CANCEL")) {
@@ -153,5 +161,64 @@ class ReceiverThread extends Thread {
         } catch (NumberFormatException e) {
             return -1;
         }
+    }
+
+    // ================= 재접속 (확장 기능) =================
+    static final int RECONNECT_SECONDS = 60;   // 서버가 자리를 남겨 두는 시간과 같게
+    static final int RETRY_MILLIS = 2000;      // 2초마다 다시 연결해 본다
+    static final int REPLY_MILLIS = 10000;     // RECONNECT 를 보낸 뒤 답을 기다리는 시간
+
+    // 방 안에 있을 때 연결이 끊기면 60초 동안 다시 연결해 본다.
+    // 연결되면 RECONNECT|토큰 을 보내고 true (run 이 다시 받기 시작한다). 로비였거나 실패하면 false
+    private boolean tryReconnect() {
+        String token = state.getToken();
+        if (state.getMode() == ClientState.Mode.LOBBY || token == null || token.equals("")) {
+            return false;                       // 로비에서 끊기면 예전처럼 끝낸다
+        }
+        state.setReconnecting(true);
+        view.show("서버와 연결이 끊어졌어요. 다시 연결하는 중... (최대 " + RECONNECT_SECONDS + "초)");
+
+        long until = System.currentTimeMillis() + RECONNECT_SECONDS * 1000L;
+        while (System.currentTimeMillis() < until && !state.isQuitting()) {
+            try {
+                Thread.sleep(RETRY_MILLIS);
+            } catch (InterruptedException e) {
+                break;
+            }
+            if (conn.reopen()) {
+                conn.send(ClientProtocol.reconnect(token));
+                watchReply();
+                return true;                    // 서버의 답(OK·ERR)은 handle() 에서 처리
+            }
+        }
+        state.setReconnecting(false);
+        if (!state.isQuitting()) {
+            view.show(RECONNECT_SECONDS + "초 안에 다시 연결하지 못했습니다.");
+        }
+        return false;
+    }
+
+    // RECONNECT 를 보냈는데 서버가 답을 안 하면 (재접속을 지원하지 않는 서버) 로비로 돌아간다
+    private void watchReply() {
+        Thread watcher = new Thread(() -> {
+            try {
+                Thread.sleep(REPLY_MILLIS);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (state.takeReconnecting()) {
+                backToLobby("서버가 재접속에 답하지 않아 로비로 돌아갑니다.");
+            }
+        });
+        watcher.setDaemon(true);                // 프로그램이 끝날 때 기다리지 않게
+        watcher.start();
+    }
+
+    // 재접속에 실패했을 때: 로비로 바꾸고 새 방 목록을 받는다
+    private void backToLobby(String message) {
+        state.toLobby();
+        view.show(message);
+        state.requestRoomList();
+        conn.send(ClientProtocol.rooms());
     }
 }

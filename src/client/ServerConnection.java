@@ -46,4 +46,19 @@ class ServerConnection {
             // 이미 닫혀 있으면 무시
         }
     }
+
+    // 재접속 (확장 기능): 끊어진 서버에 새로 연결한다. 성공하면 true
+    // 소켓을 바꾸는 동안 send() 가 끼어들지 않게 synchronized
+    synchronized boolean reopen() {
+        try {
+            Socket s = new Socket(socket.getInetAddress(), socket.getPort());   // 처음과 같은 주소·포트
+            inFromServer = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
+            outToServer = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), "UTF-8"));
+            close();                        // 끊어진 옛 소켓은 정리
+            socket = s;
+            return true;
+        } catch (IOException e) {
+            return false;                   // 서버가 아직 안 받아 줌 -> 잠시 뒤 다시
+        }
+    }
 }
