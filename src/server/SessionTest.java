@@ -102,6 +102,14 @@ public class SessionTest {
         System.out.println("[10] 유예 시간 초과 후 재접속 거부: "
         + (!lateSession.reconnect(1)));
 
+        Room openRoom = new Room(4, "open", "Amy", null);
+        Room closedRoom = new Room(5, "closed", "Amy", null);
+        closedRoom.setClosed(true);
+        OrderManager orderManager = new OrderManager();
+        System.out.println("[11] 열린 방 스냅샷은 STATUS: "
+                + orderManager.reconnectStateLine(openRoom).startsWith("STATUS|"));
+        System.out.println("[12] 마감 방 스냅샷은 FINAL: "
+                + orderManager.reconnectStateLine(closedRoom).startsWith("FINAL|"));
 
         sessionScheduler.shutdown();
 
