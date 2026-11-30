@@ -8,7 +8,7 @@ cd /d "%~dp0" || exit /b 1
 
 rem ---- Settings: keep in sync with build.sh ----
 set "RELEASE=21"
-set "ENTRIES=src\server\ServerMain.java src\client\ClientMain.java"
+set "ENTRIES=src\server\ServerMain.java src\client\ClientMain.java src\test\JoinConcurrencyTest.java"
 rem -----------------------------------------------
 
 setlocal EnableDelayedExpansion

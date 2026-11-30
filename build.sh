@@ -7,7 +7,7 @@ cd "$(dirname "$0")" || exit 1
 
 # ---- Settings: keep in sync with build.cmd ----
 RELEASE=21
-ENTRIES="src/server/ServerMain.java src/client/ClientMain.java"
+ENTRIES="src/server/ServerMain.java src/client/ClientMain.java src/test/JoinConcurrencyTest.java"
 # -----------------------------------------------
 
 SOURCES=""

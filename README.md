@@ -34,11 +34,26 @@ java -cp out client.ClientMain 127.0.0.1 5050
 
 다른 PC에서 접속할 때는 127.0.0.1 대신 서버 PC의 IP 사용
 
+## 동시 입장 시험
+서버를 먼저 켠 뒤 다른 터미널에서 실행 (인자: 서버 주소, 포트)
+```
+java -cp out test.JoinConcurrencyTest 127.0.0.1 5050
+```
+
+| 시험 | 기대 결과 |
+|---|---|
+| 4명 있는 방에 10명 동시 JOIN | 1명 성공, 9명 ROOM_FULL |
+| 같은 닉네임 5명 동시 JOIN | 1명 성공, 4명 DUP_NICK |
+
+- 모든 연결을 먼저 맺고, 스레드마다 대기하다가 신호 한 번에 JOIN을 같이 보냄
+- 한글이 깨지면 `java -Dstdout.encoding=UTF-8 -cp out test.JoinConcurrencyTest ...`
+
 ## 시작 파일 (main이 있는 클래스)
 | 클래스 | 파일 | 담당 |
 |---|---|---|
 | server.ServerMain | src/server/ServerMain.java | 1번 |
 | client.ClientMain | src/client/ClientMain.java | 4번 |
+| test.JoinConcurrencyTest | src/test/JoinConcurrencyTest.java | 5번 |
 
 - 빌드 스크립트는 위 파일과, 그 파일이 쓰는 클래스를 모두 컴파일함
 - 시작 파일을 새로 만들면(예: 테스트 도구) build.cmd와 build.sh의 `ENTRIES`에 둘 다 추가
