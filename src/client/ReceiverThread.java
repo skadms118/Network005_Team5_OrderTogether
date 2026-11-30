@@ -80,11 +80,11 @@ class ReceiverThread extends Thread {
                 view.showLines(view.menuLines());
                 break;
 
-            case "STATUS":      // 같은 방 누군가 주문을 바꿀 때마다 온다
-                view.showLines(view.statusLines(state.getRoomId() + "번 방 현재 주문 현황",
-                        field(f, 1), field(f, 2), field(f, 3)));
+            case "STATUS":      // 같은 방 누군가 주문을 바꿀 때마다 온다 (마감 뒤 누가 나가도 온다)
+                String title = state.getRoomId() + "번 방 현재 주문 현황";
+                if (state.getMode() == ClientState.Mode.CLOSED) title = "최종 주문표 (마감)";
+                view.showLines(view.statusLines(title, field(f, 1), field(f, 2), field(f, 3)));
                 break;
-
             case "FINAL":       // 방장이 마감했다
                 state.markClosed();
                 view.showLines(view.statusLines("최종 주문표 (마감)",
@@ -167,7 +167,7 @@ class ReceiverThread extends Thread {
     static final int RECONNECT_SECONDS = 60;   // 서버가 자리를 남겨 두는 시간과 같게
     static final int RETRY_MILLIS = 2000;      // 2초마다 다시 연결해 본다
     static final int REPLY_MILLIS = 10000;     // RECONNECT 를 보낸 뒤 답을 기다리는 시간
-
+    private Thread watcher;                    // 그 10초를 세는 감시 스레드 (watchReply 에서 만든다)
     // 방 안에 있을 때 연결이 끊기면 60초 동안 다시 연결해 본다.
     // 연결되면 RECONNECT|토큰 을 보내고 true (run 이 다시 받기 시작한다). 로비였거나 실패하면 false
     private boolean tryReconnect() {
@@ -175,9 +175,9 @@ class ReceiverThread extends Thread {
         if (state.getMode() == ClientState.Mode.LOBBY || token == null || token.equals("")) {
             return false;                       // 로비에서 끊기면 예전처럼 끝낸다
         }
+        if (watcher != null) watcher.interrupt();   // 지난 재접속의 10초 감시가 남아 있으면 멈춘다
         state.setReconnecting(true);
         view.show("서버와 연결이 끊어졌어요. 다시 연결하는 중... (최대 " + RECONNECT_SECONDS + "초)");
-
         long until = System.currentTimeMillis() + RECONNECT_SECONDS * 1000L;
         while (System.currentTimeMillis() < until && !state.isQuitting()) {
             try {
@@ -200,7 +200,7 @@ class ReceiverThread extends Thread {
 
     // RECONNECT 를 보냈는데 서버가 답을 안 하면 (재접속을 지원하지 않는 서버) 로비로 돌아간다
     private void watchReply() {
-        Thread watcher = new Thread(() -> {
+        watcher = new Thread(() -> {
             try {
                 Thread.sleep(REPLY_MILLIS);
             } catch (InterruptedException e) {
