@@ -27,7 +27,7 @@ final class OrderServer {
 
     OrderServer(int port) {
         this.port = port;
-        hooks.connect(rooms);  // 2번: 마감 뒤 로비 방 목록 갱신에 사용
+        hooks.connect(rooms);
     }
 
     /** 요청 분배기. 각 연결의 스레드가 받은 줄을 넘길 때 쓴다. */
@@ -138,3 +138,4 @@ final class OrderServer {
         Log.info("서버를 종료했습니다");
     }
 }
+
