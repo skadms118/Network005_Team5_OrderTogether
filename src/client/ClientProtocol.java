@@ -9,8 +9,8 @@ import java.util.LinkedHashMap;
  * 메시지 형식:  명령|필드1|필드2 ...   (한 줄 = 메시지 하나)
  *   예) ORDER|1:2,3:1    -> 1번 메뉴 2개, 3번 메뉴 1개 주문
  *
- * ※ 5번(프로토콜 담당)의 공통 파서가 나오면
- *    이 클래스의 메서드 안쪽만 그 파서를 부르도록 바꾸면 된다.
+ * ※ 메시지 형식은 팀 공통 규칙(src/common 의 Protocol)과 같다.
+ *    클라이언트는 필요한 부분만 이 클래스에서 직접 만들고 자른다.
  */
 class ClientProtocol {
 
@@ -66,7 +66,7 @@ class ClientProtocol {
      * 사용자가 입력한 주문을 {메뉴번호=수량} 으로 바꾼다.
      * 두 가지 입력 형식을 모두 받는다.
      *    "1:2,3:1"   또는   "1 2 3 1"  (메뉴번호 수량 메뉴번호 수량 ...)
-     * 형식이 틀리면 IllegalArgumentException 을 던진다. (메시지 = 사용자에게 보여 줄 문장)
+     * 형식이 틀리면 오류를 내고, 그 오류 문장을 그대로 사용자에게 보여 준다.
      */
     static LinkedHashMap<Integer, Integer> parseOrderInput(String text) {
         LinkedHashMap<Integer, Integer> items = new LinkedHashMap<Integer, Integer>();

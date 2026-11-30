@@ -37,8 +37,8 @@ public class ClientMain {
 
     void run(String argv[]) throws IOException {
         // ---- 1. 서버 주소 정하기 (실행 인자가 있으면 인자, 없으면 serverinfo.dat) ----
-        String host = "127.0.0.1";   // default IP
-        int port = 5050;             // default port
+        String host = "127.0.0.1";   // 기본 주소
+        int port = 5050;             // 기본 포트
         try {
             if (argv.length >= 2) {  // README:  java -cp out client.ClientMain 127.0.0.1 5050
                 host = argv[0];
@@ -60,7 +60,7 @@ public class ClientMain {
             System.out.println("서버 주소를 읽을 수 없어 " + host + ":" + port + " 를 사용합니다.");
         }
 
-        // ---- 2. connect to the server ----
+        // ---- 2. 서버에 연결 ----
         try {
             conn = new ServerConnection(host, port);
         } catch (IOException e) {
@@ -76,7 +76,7 @@ public class ClientMain {
         while (true) {
             System.out.print("닉네임을 입력하세요: ");
             String nick = inFromUser.readLine();
-            if (nick == null) {          // keyboard input closed
+            if (nick == null) {          // 키보드 입력이 끝남
                 conn.close();
                 return;
             }
@@ -99,23 +99,23 @@ public class ClientMain {
         view.showLines(view.helpLines());
         conn.send(ClientProtocol.rooms());      // 처음 방 목록 요청
 
-        // ---- 5. command loop ----
+        // ---- 5. 명령 반복 ----
         while (state.isConnected()) {
             String sentence = inFromUser.readLine();
             if (sentence == null) {
-                break;                          // keyboard input closed
+                break;                          // 키보드 입력이 끝남
             }
             if (!state.isConnected()) {
                 break;                          // 그 사이 서버 연결이 끊김
             }
             sentence = sentence.trim();
             if (sentence.equals("")) {
-                view.prompt();                  // ignore empty input
+                view.prompt();                  // 빈 입력은 무시
                 continue;
             }
             String command = menuToCommand(sentence);   // 번호면 명령어로 바꾼다 (질문만 했으면 null)
             if (command != null && !handleCommand(command)) {
-                break;                          // quit
+                break;                          // 종료 (quit)
             }
         }
 
