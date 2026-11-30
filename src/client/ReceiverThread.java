@@ -12,7 +12,7 @@ import java.io.*;
  * 서버 메시지는 이 스레드가 따로 계속 받아서 화면에 보여 준다.
  *
  * 서버 메시지 한 줄을 받으면 첫 단어(명령)를 보고 처리한다.
- *   OK, ERR, ROOM_LIST, MENU, STATUS, FINAL, ROOM_END, PING
+ *   OK, ERR, ROOM_LIST, MENU, STATUS, FINAL, ROOM_END, PING(확장, 서버 쪽 미구현)
  */
 class ReceiverThread extends Thread {
 
@@ -98,7 +98,7 @@ class ReceiverThread extends Thread {
                 state.requestRoomList();
                 conn.send(ClientProtocol.rooms());     // 로비 방 목록을 새로 받는다
                 break;
-            case "PING":        // (확장) 서버의 연결 확인 -> 바로 PONG 응답
+            case "PING":        // (확장, 서버 쪽 미구현) PING 이 오면 바로 PONG 으로 답한다
                 conn.send(ClientProtocol.pong());
                 break;
 
