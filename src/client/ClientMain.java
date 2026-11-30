@@ -89,13 +89,14 @@ public class ClientMain {
         }
 
         // ---- 4. 수신 스레드 시작 ----
+        // 방 목록 요청 표시를 수신 스레드보다 먼저 해 둔다 (먼저 도착한 목록이 두 번 찍히지 않게)
+        state.requestRoomList();
         ReceiverThread receiver = new ReceiverThread(conn, state, view);
         // 데몬 스레드: 메인 스레드(입력)가 끝나면 이 스레드도 같이 끝난다
         receiver.setDaemon(true);
         receiver.start();
 
         view.showLines(view.helpLines());
-        state.requestRoomList();
         conn.send(ClientProtocol.rooms());      // 처음 방 목록 요청
 
         // ---- 5. command loop ----
